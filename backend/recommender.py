@@ -18,6 +18,7 @@ def load_config() -> Dict[str, Any]:
 
 
 
+
 def load_rows() -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
 
