@@ -17,10 +17,20 @@ def load_config() -> Dict[str, Any]:
         return json.load(f)
 
 
+
 def load_rows() -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
-    with open(DATA_CSV, "r") as f:
-        for r in csv.DictReader(f):
+
+    with open(DATA_CSV, "r", encoding="utf-8-sig", newline="") as f:
+        reader = csv.DictReader(f)
+
+        if reader.fieldnames:
+            reader.fieldnames = [
+                name.strip().lstrip("\ufeff")
+                for name in reader.fieldnames
+            ]
+
+        for r in reader:
             rows.append({
                 "year": int(r["year"]),
                 "campus": r["campus"].strip(),
@@ -29,6 +39,7 @@ def load_rows() -> List[Dict[str, Any]]:
                 "closing_rank": int(r["closing_rank"]),
                 "annual_fee": int(r["annual_fee"]),
             })
+
     return rows
 
 
