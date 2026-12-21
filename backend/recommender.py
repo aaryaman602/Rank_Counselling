@@ -10,8 +10,8 @@ from typing import List, Dict, Any
 
 
 ROOT_DIR = Path(__file__).parent
-DATA_CSV = ROOT_DIR / "data" / "viteee_cutoffs.csv"
-CONFIG_JSON = ROOT_DIR / "config.json"
+DATA_CSV = ROOT_DIR/"data"/"viteee_cutoffs.csv"
+CONFIG_JSON = ROOT_DIR/"config.json"
 
 
 def load_config() -> Dict[str, Any]:
