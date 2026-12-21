@@ -1,0 +1,48 @@
+{
+  "_comment": "Editable configuration for the Counselling Engine. Beginner-friendly: tweak numbers to change scoring behaviour without changing code.",
+  "campus_scores": {
+    "Vellore": 100,
+    "Chennai": 90,
+    "AP": 70,
+    "Bhopal": 65
+  },
+  "fee_category_scores": {
+    "1": 100,
+    "2": 80,
+    "3": 60,
+    "4": 40,
+    "5": 20
+  },
+  "interest_group_branch_affinity": {
+    "CSE": {
+      "CSE Core": 1.00, "CSE AI ML": 0.98, "CSE Data Science": 0.96,
+      "CSE Cyber Security": 0.94, "CSE Block Chain": 0.92, "IT": 0.90,
+      "ECE": 0.35, "EEE": 0.25, "Mechanical": 0.10, "Civil": 0.05,
+      "Biotech": 0.05, "Chemical": 0.08
+    },
+    "Circuital": {
+      "ECE": 1.00, "EEE": 0.95, "ECE VLSI": 0.97, "ECE IoT": 0.92,
+      "CSE Core": 0.55, "CSE AI ML": 0.50, "IT": 0.55,
+      "Mechanical": 0.20, "Civil": 0.10, "Biotech": 0.05,
+      "Chemical": 0.15, "CSE Data Science": 0.45
+    },
+    "Core": {
+      "Mechanical": 1.00, "Civil": 0.95, "Chemical": 0.92,
+      "EEE": 0.55, "ECE": 0.40, "CSE Core": 0.20, "CSE AI ML": 0.15,
+      "IT": 0.18, "Biotech": 0.30, "CSE Data Science": 0.15,
+      "ECE VLSI": 0.25, "ECE IoT": 0.25
+    },
+    "Biotech": {
+      "Biotech": 1.00, "Chemical": 0.80, "CSE Data Science": 0.55,
+      "CSE AI ML": 0.45, "ECE": 0.20, "EEE": 0.15, "Mechanical": 0.20,
+      "Civil": 0.10, "CSE Core": 0.30, "IT": 0.25,
+      "ECE VLSI": 0.10, "ECE IoT": 0.20
+    }
+  },
+  "risk_thresholds": { "safe": 0.90, "moderate": 1.05, "risky": 1.20 },
+  "probability_scores": { "Safe": 100, "Moderate": 75, "Risky": 45, "Dream": 20 },
+  "final_score_weights": { "preference": 0.65, "probability": 0.35 },
+  "strict_branch_penalty": 0.4,
+  "strict_branch_affinity_cutoff": 0.5,
+  "top_n": 10
+}
