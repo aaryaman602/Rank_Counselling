@@ -1,11 +1,13 @@
 
-"""Recommendation engine for the Counselling Engine (VITEEE V1)."""
+"""Recommendation engine for the VITEEE Counselling Engine."""
 
 import csv
 import json
 import statistics
+
 from pathlib import Path
 from typing import List, Dict, Any
+
 
 ROOT_DIR = Path(__file__).parent
 DATA_CSV = ROOT_DIR / "data" / "viteee_cutoffs.csv"
@@ -13,33 +15,71 @@ CONFIG_JSON = ROOT_DIR / "config.json"
 
 
 def load_config() -> Dict[str, Any]:
-    with open(CONFIG_JSON, "r") as f:
+    with open(CONFIG_JSON, "r", encoding="utf-8") as f:
         return json.load(f)
-
-
 
 
 def load_rows() -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = []
 
-    with open(DATA_CSV, "r", encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f)
+    with open(
+        DATA_CSV,
+        "r",
+        encoding="utf-8-sig",
+        newline=""
+    ) as f:
+        reader = csv.reader(f)
 
-        if reader.fieldnames:
-            reader.fieldnames = [
-                name.strip().lstrip("\ufeff")
-                for name in reader.fieldnames
-            ]
+        headers = next(reader, None)
 
-        for r in reader:
+        if not headers:
+            raise ValueError("The cutoff CSV file is empty.")
+
+        headers = [
+            str(name).strip().lstrip("\ufeff")
+            for name in headers
+        ]
+
+        required_columns = {
+            "year",
+            "campus",
+            "branch",
+            "category",
+            "closing_rank",
+            "annual_fee",
+        }
+
+        missing_columns = required_columns - set(headers)
+
+        if missing_columns:
+            raise ValueError(
+                f"Missing CSV columns: {sorted(missing_columns)}. "
+                f"Found columns: {headers}"
+            )
+
+        for line_number, values in enumerate(reader, start=2):
+            if not values or all(not value.strip() for value in values):
+                continue
+
+            if len(values) != len(headers):
+                raise ValueError(
+                    f"CSV row {line_number} has {len(values)} values "
+                    f"but {len(headers)} columns were expected."
+                )
+
+            record = dict(zip(headers, values))
+
             rows.append({
-                "year": int(r["year"]),
-                "campus": r["campus"].strip(),
-                "branch": r["branch"].strip(),
-                "category": int(r["category"]),
-                "closing_rank": int(r["closing_rank"]),
-                "annual_fee": int(r["annual_fee"]),
+                "year": int(record["year"]),
+                "campus": record["campus"].strip(),
+                "branch": record["branch"].strip(),
+                "category": int(record["category"]),
+                "closing_rank": int(record["closing_rank"]),
+                "annual_fee": int(record["annual_fee"]),
             })
+
+    if not rows:
+        raise ValueError("No cutoff records were found in the CSV file.")
 
     return rows
 
@@ -49,24 +89,28 @@ def group_history(rows: List[Dict[str, Any]]):
 
     for r in rows:
         key = (r["campus"], r["branch"], r["category"])
-        e = grouped.setdefault(
-            key, {"ranks": [], "fees": [], "years": []}
-        )
-        e["ranks"].append(r["closing_rank"])
-        e["fees"].append(r["annual_fee"])
-        e["years"].append(r["year"])
 
-    out = {}
-    for key, e in grouped.items():
-        out[key] = {
-            "min_cutoff": min(e["ranks"]),
-            "max_cutoff": max(e["ranks"]),
-            "avg_cutoff": int(statistics.mean(e["ranks"])),
-            "annual_fee": int(statistics.mean(e["fees"])),
-            "years_available": sorted(set(e["years"])),
+        entry = grouped.setdefault(
+            key,
+            {"ranks": [], "fees": [], "years": []}
+        )
+
+        entry["ranks"].append(r["closing_rank"])
+        entry["fees"].append(r["annual_fee"])
+        entry["years"].append(r["year"])
+
+    output = {}
+
+    for key, entry in grouped.items():
+        output[key] = {
+            "min_cutoff": min(entry["ranks"]),
+            "max_cutoff": max(entry["ranks"]),
+            "avg_cutoff": int(statistics.mean(entry["ranks"])),
+            "annual_fee": int(statistics.mean(entry["fees"])),
+            "years_available": sorted(set(entry["years"])),
         }
 
-    return out
+    return output
 
 
 def classify_risk(
@@ -74,28 +118,39 @@ def classify_risk(
     avg_cutoff: int,
     thresholds: Dict[str, float]
 ) -> str:
+
     if user_rank <= avg_cutoff * thresholds["safe"]:
         return "Safe"
+
     if user_rank <= avg_cutoff * thresholds["moderate"]:
         return "Moderate"
+
     if user_rank <= avg_cutoff * thresholds["risky"]:
         return "Risky"
+
     return "Dream"
 
 
 def compute_recommendations(payload: Dict[str, Any]) -> Dict[str, Any]:
+
     cfg = load_config()
     history = group_history(load_rows())
 
     user_rank = payload["rank"]
     interest_group = payload["interest_group"]
+
     branch_priority = float(payload["branch_priority"])
     campus_priority = float(payload["campus_priority"])
     fee_sensitivity = float(payload["fee_sensitivity"])
+
     risk_appetite = payload["risk_appetite"]
     strict_branch = bool(payload["strict_branch"])
 
-    total = branch_priority + campus_priority + fee_sensitivity
+    total = (
+        branch_priority
+        + campus_priority
+        + fee_sensitivity
+    )
 
     if total <= 0:
         branch_w = campus_w = fee_w = 1 / 3
@@ -107,19 +162,24 @@ def compute_recommendations(payload: Dict[str, Any]) -> Dict[str, Any]:
     affinity_map = cfg["interest_group_branch_affinity"].get(
         interest_group, {}
     )
+
     campus_scores = cfg["campus_scores"]
     fee_cat_scores = cfg["fee_category_scores"]
     risk_thresh = cfg["risk_thresholds"]
     prob_scores = cfg["probability_scores"]
     weights_final = cfg["final_score_weights"]
+
     strict_penalty = cfg["strict_branch_penalty"]
     strict_cutoff = cfg["strict_branch_affinity_cutoff"]
+
     top_n = cfg.get("top_n", 10)
 
     results = []
 
     for (campus, branch, category), stats in history.items():
+
         affinity = affinity_map.get(branch, 0.10)
+
         branch_score = affinity * branch_priority
         campus_score_raw = campus_scores.get(campus, 50)
         fee_score_raw = fee_cat_scores.get(str(category), 50)
@@ -131,8 +191,11 @@ def compute_recommendations(payload: Dict[str, Any]) -> Dict[str, Any]:
         )
 
         risk = classify_risk(
-            user_rank, stats["avg_cutoff"], risk_thresh
+            user_rank,
+            stats["avg_cutoff"],
+            risk_thresh
         )
+
         probability_score = prob_scores.get(risk, 20)
 
         final_score = (
@@ -162,7 +225,10 @@ def compute_recommendations(payload: Dict[str, Any]) -> Dict[str, Any]:
         })
 
     if risk_appetite == "Conservative":
-        results = [r for r in results if r["risk"] != "Dream"]
+        results = [
+            r for r in results
+            if r["risk"] != "Dream"
+        ]
 
     elif risk_appetite == "Aggressive":
         for r in results:
@@ -171,7 +237,11 @@ def compute_recommendations(payload: Dict[str, Any]) -> Dict[str, Any]:
                     r["final_score"] * 1.10, 1
                 )
 
-    results.sort(key=lambda x: x["final_score"], reverse=True)
+    results.sort(
+        key=lambda x: x["final_score"],
+        reverse=True
+    )
+
     top = results[:top_n]
 
     for idx, r in enumerate(top, start=1):
@@ -188,3 +258,4 @@ def compute_recommendations(payload: Dict[str, Any]) -> Dict[str, Any]:
         "total_options_evaluated": len(history),
         "recommendations": top,
     }
+
